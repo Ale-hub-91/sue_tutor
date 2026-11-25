@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>English Coach</title>
+  <meta name="description" content="Esercitati a parlare inglese con un tutor AI: colloqui, lavoro e viaggi.">
+  <meta name="theme-color" content="#0f1222">
+  <!-- Content Security Policy: solo codice di questo sito, e rete solo verso l'API Anthropic.
+       Se in futuro usi un tuo proxy, aggiungi il suo indirizzo in connect-src. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript>English Coach richiede JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
