@@ -60,7 +60,7 @@ export function feedbackSystem(level, title) {
 
 Analyze ONLY the Learner's lines. They come from speech recognition, so IGNORE punctuation, capitalization and obvious transcription glitches; focus on real grammar, vocabulary, word choice and naturalness issues.
 
-Reply with ONLY a valid JSON object (no markdown fences, no commentary) with exactly this shape:
+Reply with ONLY a valid JSON object (no markdown fences, no commentary: your answer must start with { and end with }) with exactly this shape:
 {
   "summary": "2-3 sentences in Italian: honest, encouraging overall assessment",
   "scores": { "fluency": 1-10, "grammar": 1-10, "vocabulary": 1-10 },

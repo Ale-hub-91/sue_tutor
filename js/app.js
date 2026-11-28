@@ -1,6 +1,7 @@
 import { esc, uid, takeSentences, cleanForSpeech, extractJSON, computeStreak, fmtDate } from './util.js';
 import * as store from './storage.js';
 import { chat, chatStream, friendlyError } from './llm.js';
+import { PROVIDERS, PROVIDER_IDS, activeKey } from './providers.js';
 import * as voice from './voice.js';
 import { SCENARIOS, CATEGORIES, customScenario } from './scenarios.js';
 import {
@@ -58,8 +59,8 @@ async function renderHome() {
 
   const streak = computeStreak(sessions);
   const banners = [];
-  if (!settings.apiKey) {
-    banners.push('<a class="banner warn" href="#/settings">🔑 Per iniziare inserisci la tua chiave API →</a>');
+  if (!activeKey(settings)) {
+    banners.push(`<a class="banner warn" href="#/settings">🔑 Per iniziare inserisci la chiave API di ${esc(PROVIDERS[settings.provider].label)} (o scegli un altro servizio) →</a>`);
   }
   if (!voice.sttSupported) {
     banners.push('<div class="banner">🎙️ Questo browser non supporta il riconoscimento vocale: userai la tastiera. Su Android usa Chrome.</div>');
@@ -139,7 +140,7 @@ async function renderHome() {
 }
 
 function startSession(sc) {
-  if (!settings.apiKey) {
+  if (!activeKey(settings)) {
     toast('Inserisci prima la chiave API nelle Impostazioni');
     location.hash = '#/settings';
     return;
@@ -510,14 +511,26 @@ async function endSession() {
   if (location.hash === '#/chat') location.hash = `#/summary/${s.id}`;
 }
 
+// I modelli più piccoli (piani gratuiti) a volte sbagliano il JSON: un secondo tentativo risolve quasi sempre.
 async function generateFeedback(s) {
-  const out = await chat({
-    settings,
-    system: feedbackSystem(s.level, s.title),
-    messages: [{ role: 'user', content: feedbackUser(s.messages) }],
-    maxTokens: 1800,
-  });
-  return extractJSON(out);
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const out = await chat({
+        settings,
+        system: feedbackSystem(s.level, s.title),
+        messages: [{ role: 'user', content: feedbackUser(s.messages) }],
+        maxTokens: 1800,
+      });
+      const j = extractJSON(out);
+      if (!j || typeof j !== 'object' || typeof j.summary !== 'string') throw new Error('Feedback incompleto dal modello');
+      return j;
+    } catch (e) {
+      lastErr = e;
+      if (e.status) throw e; // errori di rete/chiave/limiti: inutile riprovare subito
+    }
+  }
+  throw lastErr;
 }
 
 // ---------------------------------------------------------------- RIEPILOGO
@@ -639,6 +652,7 @@ async function renderHistory() {
 // ---------------------------------------------------------------- IMPOSTAZIONI
 function renderSettings() {
   const sel = (v, cur) => (String(v) === String(cur) ? 'selected' : '');
+  const P = PROVIDERS[settings.provider];
   app.innerHTML = `
     <header class="top">
       <a class="icon" href="#/" aria-label="Home">←</a>
@@ -646,17 +660,23 @@ function renderSettings() {
       <span></span>
     </header>
     <main class="page settings">
-      <label>Chiave API Anthropic
-        <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" value="${esc(settings.apiKey)}">
+      <label>Servizio AI del tutor
+        <select id="provider">${PROVIDER_IDS.map((id) => `<option value="${id}" ${sel(id, settings.provider)}>${esc(PROVIDERS[id].label)} · ${esc(PROVIDERS[id].badge)}</option>`).join('')}</select>
+      </label>
+      <p class="hint">Se hai un abbonamento API a Claude scegli Claude; altrimenti usa Groq o Gemini, gratuiti. Puoi cambiare quando vuoi: ogni servizio ricorda la sua chiave.</p>
+
+      <label>Chiave API · ${esc(P.label)}
+        <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(P.keyPlaceholder)}" value="${esc(settings.keys[P.id])}">
       </label>
       <label class="inline"><input type="checkbox" id="showKey"> Mostra la chiave</label>
-      <p class="hint">La chiave resta solo su questo telefono e viene inviata soltanto ad Anthropic. Creala su console.anthropic.com e imposta un limite di spesa mensile.</p>
+      <p class="hint">Non hai ancora una chiave? Creala qui: <a class="lnk" href="${esc(P.keyUrl)}" target="_blank" rel="noopener noreferrer">${esc(P.keyUrl.replace('https://', ''))}</a>. Resta solo su questo telefono e viene inviata soltanto a ${esc(P.label)}.</p>
 
       <label>Modello
-        <input id="model" list="models" autocomplete="off" spellcheck="false" value="${esc(settings.model)}">
-        <datalist id="models"><option value="claude-haiku-5-5"><option value="claude-sonnet-5-5"></datalist>
+        <input id="model" list="models" autocomplete="off" spellcheck="false" value="${esc(settings.models[P.id])}">
+        <datalist id="models">${P.models.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
       </label>
-      <p class="hint">Haiku è il più veloce ed economico: ideale per conversare. Sonnet è più sfumato, ma più lento e costoso.</p>
+      <p class="hint">${esc(P.modelHint)}</p>
+      <p class="hint">🔒 ${esc(P.privacy)}</p>
 
       <label>Livello
         <select id="level">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${sel(k, settings.level)}>${esc(v.label)}</option>`).join('')}</select>
@@ -681,13 +701,14 @@ function renderSettings() {
       <label class="inline"><input type="checkbox" id="autoListen" ${settings.autoListen ? 'checked' : ''}> Riattiva il microfono quando il tutor finisce</label>
       <label class="inline"><input type="checkbox" id="showTutorText" ${settings.showTutorText ? 'checked' : ''}> Mostra il testo del tutor (spegnilo per allenare l'ascolto)</label>
 
+      ${P.id === 'anthropic' ? `
       <details>
         <summary>Avanzate</summary>
-        <label>Indirizzo API
+        <label>Indirizzo API (solo Claude)
           <input id="baseUrl" autocomplete="off" spellcheck="false" value="${esc(settings.baseUrl)}">
         </label>
-        <p class="hint">Lascia quello predefinito. Servirà se un giorno userai un tuo server intermedio che custodisce la chiave.</p>
-      </details>
+        <p class="hint">Lascia quello predefinito. Servirà se un giorno userai un tuo server intermedio che custodisce la chiave (andrà aggiunto anche alla CSP in index.html).</p>
+      </details>` : ''}
 
       <button id="testApi" class="pill">Prova la connessione</button>
       <div id="testRes" class="hint"></div>
@@ -697,15 +718,20 @@ function renderSettings() {
         <button id="exportBtn" class="pill ghost">Esporta storico</button>
         <button id="wipeBtn" class="pill danger">Cancella storico</button>
       </div>
-      <p class="hint">Privacy: storico e impostazioni restano sul telefono. Il riconoscimento vocale di Chrome su Android invia l'audio al servizio vocale di Google; il testo delle conversazioni va ad Anthropic.</p>
+      <p class="hint">Privacy: storico, chiavi e impostazioni restano sul telefono. Il riconoscimento vocale di Chrome su Android invia l'audio al servizio vocale di Google; il testo delle conversazioni va al servizio AI che scegli.</p>
     </main>`;
 
   const bindText = (id, key, parse = (v) => v) => {
     $('#' + id).addEventListener('input', (e) => { settings[key] = parse(e.target.value); persistSettings(); });
   };
-  bindText('apiKey', 'apiKey', (v) => v.trim());
-  bindText('model', 'model', (v) => v.trim());
-  bindText('baseUrl', 'baseUrl', (v) => v.trim());
+  $('#provider').addEventListener('change', (e) => {
+    settings.provider = e.target.value;
+    persistSettings();
+    renderSettings();
+  });
+  $('#apiKey').addEventListener('input', (e) => { settings.keys[P.id] = e.target.value.trim(); persistSettings(); });
+  $('#model').addEventListener('input', (e) => { settings.models[P.id] = e.target.value.trim(); persistSettings(); });
+  $('#baseUrl')?.addEventListener('input', (e) => { settings.baseUrl = e.target.value.trim(); persistSettings(); });
   bindText('level', 'level');
   bindText('voiceURI', 'voiceURI');
   bindText('silenceMs', 'silenceMs', Number);

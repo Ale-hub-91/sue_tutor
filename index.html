@@ -6,9 +6,9 @@
   <title>English Coach</title>
   <meta name="description" content="Esercitati a parlare inglese con un tutor AI: colloqui, lavoro e viaggi.">
   <meta name="theme-color" content="#0f1222">
-  <!-- Content Security Policy: solo codice di questo sito, e rete solo verso l'API Anthropic.
-       Se in futuro usi un tuo proxy, aggiungi il suo indirizzo in connect-src. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <!-- Content Security Policy: solo codice di questo sito, e rete solo verso i tre servizi AI supportati
+       (Anthropic, Groq, Google Gemini). Se in futuro usi un tuo proxy, aggiungi il suo indirizzo in connect-src. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com https://api.groq.com https://generativelanguage.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">

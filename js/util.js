@@ -24,8 +24,16 @@ export function takeSentences(buf) {
 }
 
 // Il testo viene letto ad alta voce: via markdown e simboli che la sintesi vocale pronuncerebbe male.
+// I modelli più piccoli ogni tanto aggiungono emoji, azioni tra asterischi *smiles* o note tra parentesi.
 export function cleanForSpeech(t) {
-  return String(t || '').replace(/[*_`#>~]/g, '').replace(/\s+/g, ' ').trim();
+  return String(t || '')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1') // grassetto: si legge il testo
+    .replace(/\*[^*\n]{1,60}\*/g, ' ') // *azioni*: non si leggono
+    .replace(/\([^)\n]{1,80}\)/g, ' ')
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/[*_`#>~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 // Estrae un oggetto JSON da una risposta del modello, anche se circondato da testo o da ```.

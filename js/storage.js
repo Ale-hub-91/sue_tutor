@@ -1,11 +1,14 @@
 // Impostazioni in localStorage, sessioni in IndexedDB. Tutto resta sul dispositivo.
 
+import { PROVIDERS, PROVIDER_IDS } from './providers.js';
+
 const SETTINGS_KEY = 'english-coach.settings.v1';
 
 export const defaultSettings = {
-  apiKey: '',
-  model: 'claude-haiku-5-5',
-  baseUrl: 'https://api.anthropic.com', // in futuro: l'indirizzo del tuo proxy
+  provider: 'groq', // chi parte da zero usa il servizio gratuito
+  keys: { anthropic: '', groq: '', gemini: '' }, // una chiave per servizio, solo su questo dispositivo
+  models: Object.fromEntries(PROVIDER_IDS.map((id) => [id, PROVIDERS[id].defaultModel])),
+  baseUrl: 'https://api.anthropic.com', // solo per Claude: in futuro l'indirizzo del tuo proxy
   level: 'B1',
   rate: 0.95,
   voiceURI: '',
@@ -14,14 +17,32 @@ export const defaultSettings = {
   showTutorText: true,
 };
 
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+
 // Quello che arriva da localStorage non è "fidato": ogni campo viene riportato al tipo atteso.
+// Qui avviene anche la migrazione dalla versione precedente (una sola "apiKey" e un solo "model", per Claude).
 function sanitize(raw) {
   const d = defaultSettings;
-  const s = { ...d, ...(raw && typeof raw === 'object' ? raw : {}) };
+  const r = isObj(raw) ? raw : {};
+  const s = { ...d, ...r };
   const str = (v, fb) => (typeof v === 'string' ? v : fb);
   const num = (v, fb, min, max) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : fb);
-  s.apiKey = str(s.apiKey, d.apiKey);
-  s.model = str(s.model, d.model);
+
+  const keys = { ...d.keys, ...(isObj(r.keys) ? r.keys : {}) };
+  const models = { ...d.models, ...(isObj(r.models) ? r.models : {}) };
+  if (typeof r.apiKey === 'string' && r.apiKey && !keys.anthropic) keys.anthropic = r.apiKey;
+  if (typeof r.model === 'string' && r.model && !isObj(r.models)) models.anthropic = r.model;
+  if (!r.provider && typeof r.apiKey === 'string' && r.apiKey) s.provider = 'anthropic';
+  PROVIDER_IDS.forEach((id) => {
+    keys[id] = str(keys[id], '');
+    models[id] = str(models[id], d.models[id]) || d.models[id];
+  });
+  s.keys = Object.fromEntries(PROVIDER_IDS.map((id) => [id, keys[id]]));
+  s.models = Object.fromEntries(PROVIDER_IDS.map((id) => [id, models[id]]));
+  delete s.apiKey;
+  delete s.model;
+
+  s.provider = PROVIDER_IDS.includes(s.provider) ? s.provider : d.provider;
   s.baseUrl = str(s.baseUrl, d.baseUrl);
   s.voiceURI = str(s.voiceURI, d.voiceURI);
   s.level = ['A2', 'B1', 'B2', 'C1'].includes(s.level) ? s.level : d.level;
@@ -37,7 +58,7 @@ export function loadSettings() {
     const raw = localStorage.getItem(SETTINGS_KEY);
     return sanitize(raw ? JSON.parse(raw) : {});
   } catch {
-    return { ...defaultSettings };
+    return sanitize({});
   }
 }
 

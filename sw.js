@@ -2,7 +2,7 @@
 // Strategia "network first": se sei online ottieni sempre l'ultima versione pubblicata su GitHub,
 // altrimenti usa la copia salvata. Le chiamate all'API di Anthropic (altro dominio) non vengono toccate.
 
-const CACHE = 'english-coach-v1';
+const CACHE = 'english-coach-v2';
 const SHELL = [
   './',
   'index.html',
@@ -12,6 +12,7 @@ const SHELL = [
   'js/util.js',
   'js/storage.js',
   'js/llm.js',
+  'js/providers.js',
   'js/voice.js',
   'js/prompts.js',
   'js/scenarios.js',
