@@ -76,6 +76,16 @@ js/scenarios.js       scenari: aggiungine uno copiando un blocco
 js/storage.js         impostazioni e storico sul dispositivo
 ```
 
+## Aggiornare l'app su GitHub
+
+Caricare solo i file "che già c'erano" non basta: le versioni nuove possono aggiungere file (per esempio `js/providers.js`, `js/boot.js`). La strada più sicura:
+1. Estrai lo zip sul computer.
+2. Nel repository apri la cartella `js`, poi *Add file → Upload files* e trascina **tutti** i file della cartella `js` dello zip; fai lo stesso nella radice e in `css` e `icons`. Conferma con *Commit changes*.
+3. Controlla che in `js` ci siano 9 file: `app, boot, llm, prompts, providers, scenarios, storage, util, voice`.
+4. Aspetta circa un minuto (tab *Actions* con il segno verde) e ricarica la pagina.
+
+Se dopo un aggiornamento vedi "L'app non riesce ad avviarsi", manca almeno uno di quei file.
+
 ## 6. Limiti noti
 
 - Il riconoscimento vocale di Chrome su Android invia l'audio al servizio di Google e richiede internet.
